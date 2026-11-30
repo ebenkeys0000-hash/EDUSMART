@@ -33,7 +33,7 @@ function getOrInitAdminApp() {
   });
 }
 
-const adminApp = getOrInitAdminApp();
+export const adminApp = getOrInitAdminApp();
 export const adminAuth = getAuth(adminApp);
 
 export interface VerifiedFirebaseIdentity {

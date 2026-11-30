@@ -15,6 +15,18 @@ import {
   getPlanFromDb,
   syncSchoolSubscriptionStatus,
 } from '../subscriptionService.ts';
+import {
+  DEFAULT_BJ_MOBILE_MONEY_NETWORKS,
+  diagnoseSasPayConfig,
+  fetchSasPayBeninNetworks,
+} from '../saspayService.ts';
+import { syncSubscriptionPaymentToFirestore } from '../firebasePaymentsSync.ts';
+import { enrichSubscriptionPayment } from '../saspayMetadata.ts';
+import {
+  handleSasPayWebhook,
+  initiateSasPaySoftpayForSchool,
+  verifyAndApplySasPayStatus,
+} from './webhooks.ts';
 
 const router = Router();
 
@@ -31,6 +43,9 @@ router.get('/plans', async (_req, res) => {
     res.status(500).json({ error: 'Failed to load subscription plans.' });
   }
 });
+
+// Public SasPay Webhook receiver (delegated to shared HMAC-verified controller)
+router.post('/saspay/webhook', handleSasPayWebhook);
 
 // Authenticated school subscription summary, plans & billing history
 router.get('/current', requireAuth, requireSchool, async (req: AuthRequest, res) => {
@@ -49,13 +64,64 @@ router.get('/current', requireAuth, requireSchool, async (req: AuthRequest, res)
       school,
       subscriptionState: state,
       plans: plans.filter((p) => p.isActive),
-      payments: paymentsHistory,
+      payments: paymentsHistory.map(enrichSubscriptionPayment),
     });
   } catch (error) {
     console.error('Get current subscription error:', error);
     res.status(500).json({ error: 'Failed to load school subscription details.' });
   }
 });
+
+// Retrieve available Benin (BJ / XOF) Mobile Money networks dynamically from SasPay Sandbox API
+// Falls back cleanly to standard Benin BJ networks with a clear warning if SASPAY_SECRET_KEY is not configured yet.
+router.get('/saspay/networks', requireAuth, requireSchool, async (_req: AuthRequest, res) => {
+  const diagnostic = diagnoseSasPayConfig();
+  try {
+    const networks = await fetchSasPayBeninNetworks();
+    return res.json({
+      country: 'BJ',
+      currency: 'XOF',
+      sandboxOnly: true,
+      configured: true,
+      source: 'saspay_api',
+      warning: null,
+      diagnostic,
+      networks,
+    });
+  } catch (error: any) {
+    const errMsg = String(error?.message || '');
+    console.warn('SasPay BJ networks API fallback:', errMsg);
+    return res.json({
+      country: 'BJ',
+      currency: 'XOF',
+      sandboxOnly: true,
+      configured: false,
+      source: 'fallback_bj',
+      warning:
+        errMsg ||
+        'Clé API SasPay Sandbox manquante ou invalide (SASPAY_SECRET_KEY). Configurez SASPAY_SECRET_KEY pour exécuter les paiements Sandbox.',
+      diagnostic,
+      networks: DEFAULT_BJ_MOBILE_MONEY_NETWORKS,
+    });
+  }
+});
+
+// Initiate SasPay Softpay Mobile Money payment in Sandbox mode (BJ / XOF)
+router.post(
+  '/saspay/softpay',
+  requireAuth,
+  requireSchool,
+  requireRole(['school_admin', 'super_admin']),
+  initiateSasPaySoftpayForSchool
+);
+
+// Verify SasPay transaction status in real time and activate subscription ONLY on confirmed SUCCESS
+router.get(
+  '/saspay/verify/:paymentId',
+  requireAuth,
+  requireSchool,
+  verifyAndApplySasPayStatus
+);
 
 // Update selected plan preference & billing cycle during trial (no automatic billing)
 router.post(
@@ -107,7 +173,7 @@ router.post(
   }
 );
 
-// Explicit subscription checkout submission (creates verified pending invoice — never simulates instant live charge or auto-bills without consent)
+// Explicit manual/reference subscription checkout submission (creates pending invoice — never activates without confirmation)
 router.post(
   '/checkout',
   requireAuth,
@@ -152,7 +218,6 @@ router.post(
       const cycle: BillingCycle = billingCycle === 'annual' ? 'annual' : 'monthly';
       const pricing = computeAnnualPricing(plan.monthlyPriceXof, plan.annualDiscountPercent);
 
-      // Authoritative server-side price calculation (never trusts client amounts)
       const amountXof = cycle === 'annual' ? plan.annualPriceXof : plan.monthlyPriceXof;
       const discountAmountXof = cycle === 'annual' ? pricing.savingsXof : 0;
 
@@ -180,18 +245,12 @@ router.post(
           authorizedExplicitly: true,
           periodStart: today.toISOString().slice(0, 10),
           periodEnd,
+          paidAt: '',
           notes: String(notes || '').trim(),
         })
         .returning();
 
-      // Store user's chosen plan preference on school without modifying active/expired entitlement until confirmed
-      await db
-        .update(schools)
-        .set({
-          subscriptionPlan: plan.planKey,
-          billingCycle: cycle,
-        })
-        .where(eq(schools.id, school.id));
+      await syncSubscriptionPaymentToFirestore(payment, null);
 
       await logActivity(
         school.id,
@@ -202,7 +261,7 @@ router.post(
       );
 
       res.status(201).json({
-        payment,
+        payment: enrichSubscriptionPayment(payment),
         message:
           'Subscription checkout recorded. Your invoice is pending payment validation by EDUSMART billing administration.',
       });

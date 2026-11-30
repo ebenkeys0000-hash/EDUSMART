@@ -18,12 +18,20 @@ import superadminRoutes from './routes/superadmin.ts';
 import mediaRoutes from './routes/media.ts';
 import idCardsRoutes from './routes/idCards.ts';
 import subscriptionsRoutes from './routes/subscriptions.ts';
+import webhooksRoutes from './routes/webhooks.ts';
 
 export function createApiApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '4mb' }));
+  app.use(
+    express.json({
+      limit: '4mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
 
   // Allow Firebase signInWithPopup to communicate cleanly across origins on Vercel & Cloud Run
   app.use((_req, res, next) => {
@@ -48,8 +56,9 @@ export function createApiApp() {
     }
   });
 
-  // Ensure PostgreSQL schema exists before any API route runs (important for fresh Vercel DBs)
+  // Ensure PostgreSQL schema exists before any API route runs and disable API response caching
   app.use('/api', async (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     try {
       await ensureDatabaseSchema();
       next();
@@ -65,6 +74,7 @@ export function createApiApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/schools', schoolRoutes);
   app.use('/api/subscriptions', subscriptionsRoutes);
+  app.use('/api/webhooks', webhooksRoutes);
   app.use('/api/academics', academicsRoutes);
   app.use('/api/students', studentsRoutes);
   app.use('/api/teachers', teachersRoutes);

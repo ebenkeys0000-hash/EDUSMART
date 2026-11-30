@@ -588,10 +588,10 @@ export const subscriptionPayments = pgTable('subscription_payments', {
   billingCycle: text('billing_cycle').notNull().default('monthly'), // monthly, annual
   amountXof: integer('amount_xof').notNull(),
   discountAmountXof: integer('discount_amount_xof').notNull().default(0),
-  paymentMethod: text('payment_method').notNull().default('fedapay'), // fedapay, kkiapay, bank_transfer, mobile_money, cash
+  paymentMethod: text('payment_method').notNull().default('fedapay'), // saspay_momo, fedapay, kkiapay, bank_transfer, mobile_money, cash
   paymentReference: text('payment_reference').default(''),
   invoiceNumber: text('invoice_number').notNull(),
-  status: text('status').notNull().default('pending'), // pending, paid, cancelled, refunded
+  status: text('status').notNull().default('pending'), // pending, paid, failed, cancelled, refunded
   authorizedByUserId: integer('authorized_by_user_id'),
   authorizedExplicitly: boolean('authorized_explicitly').notNull().default(true),
   periodStart: text('period_start').default(''),

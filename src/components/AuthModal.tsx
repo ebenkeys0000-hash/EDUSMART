@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { X, ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.tsx';
+import { X, ArrowLeft, CheckCircle2, Sparkles, ExternalLink } from 'lucide-react';
+import { isEmbeddedIframe, useAuth } from '../context/AuthContext.tsx';
 import { apiRequest } from '../lib/api.ts';
 import { inputBaseClass } from './ui/DesignSystem.tsx';
 import { BrandLogo } from './ui/BrandLogo.tsx';
@@ -227,6 +227,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const handleGoogle = async () => {
+    if (busy) return;
     setError(null);
     clearAuthError();
     setFieldErrors({});
@@ -383,9 +384,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {activeError && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-red-300"
+            className="mt-4 space-y-2 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:text-red-300"
           >
-            {activeError}
+            <p>{activeError}</p>
+            {isEmbeddedIframe() && /google|popup|onglet|tab/i.test(activeError) && (
+              <a
+                href={typeof window !== 'undefined' ? window.location.href : '/'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-[#082F5E] dark:text-blue-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>
+                  {lang === 'fr'
+                    ? 'Ouvrir dans un nouvel onglet pour Google'
+                    : 'Open in a new tab for Google Sign-In'}
+                </span>
+              </a>
+            )}
           </div>
         )}
 

@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "SubscriptionPaymentMirror": {
+      "title": "SubscriptionPaymentMirror",
+      "description": "Server-synchronized mirror of EDUSMART SaaS subscription payments (PostgreSQL authoritative).",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "integer",
+          "description": "Internal PostgreSQL school identifier"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the school administrator"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planKey": {
+          "type": "string",
+          "enum": ["maternelle_primaire", "college", "lycee", "multi_niveaux"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "amountXof": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["XOF"]
+        },
+        "country": {
+          "type": "string",
+          "enum": ["BJ"]
+        },
+        "gateway": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "network": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "payerPhone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "externalPaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "providerStatus": {
+          "type": "string",
+          "enum": ["PENDING", "SUCCESS", "FAILED"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid", "failed", "cancelled", "refunded"]
+        },
+        "periodStart": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "periodEnd": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "activatedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "schoolId",
+        "ownerUid",
+        "invoiceNumber",
+        "planKey",
+        "billingCycle",
+        "amountXof",
+        "currency",
+        "country",
+        "providerStatus",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "SchoolSubscriptionState": {
+      "title": "SchoolSubscriptionState",
+      "description": "Server-synchronized school subscription status mirror.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "integer"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "planKey": {
+          "type": "string",
+          "enum": ["maternelle_primaire", "college", "lycee", "multi_niveaux"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["trial", "active", "expired", "suspended", "past_due"]
+        },
+        "subscriptionRenewsAt": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "lastInvoiceNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "schoolId",
+        "ownerUid",
+        "planKey",
+        "billingCycle",
+        "subscriptionStatus",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/subscription_payments/{invoiceNumber}": {
+      "schema": {
+        "$ref": "#/entities/SubscriptionPaymentMirror"
+      },
+      "description": "Read-only payment mirror documents written exclusively by the backend after SasPay verification."
+    },
+    "/school_subscriptions/{schoolId}": {
+      "schema": {
+        "$ref": "#/entities/SchoolSubscriptionState"
+      },
+      "description": "Read-only active subscription state per school written exclusively by the backend."
+    }
+  }
+}
