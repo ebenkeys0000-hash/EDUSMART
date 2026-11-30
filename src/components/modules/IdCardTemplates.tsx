@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { BookOpen, QrCode, ShieldAlert, ShieldCheck, User } from 'lucide-react';
 import {
   buildCardVerificationUrl,
@@ -26,11 +25,14 @@ export const IdCardFrontBack: React.FC<{
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(qrUrl, {
-      width: 260,
-      margin: 1,
-      color: { dark: '#0F2744', light: '#FFFFFF' },
-    })
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(qrUrl, {
+          width: 260,
+          margin: 1,
+          color: { dark: '#0F2744', light: '#FFFFFF' },
+        })
+      )
       .then((url) => {
         if (active) setQrDataUrl(url);
       })

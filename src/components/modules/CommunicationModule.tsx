@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Trash2, HelpCircle, Mic, MicOff, Mail } from 'lucide-react';
+import { Send, Trash2, HelpCircle, Mic, MicOff, Mail, MessageCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { apiRequest } from '../../lib/api.ts';
 import {
@@ -10,6 +10,12 @@ import {
   AlertBanner,
 } from '../ui/DesignSystem.tsx';
 import { BrandLogo } from '../ui/BrandLogo.tsx';
+import {
+  EDUSMART_SUPPORT_EMAIL,
+  EDUSMART_SUPPORT_PHONE_DISPLAY,
+  EDUSMART_WHATSAPP_DIGITS,
+  SupportDispatchInfo,
+} from '../../lib/supportContacts.ts';
 
 export const CommunicationModule: React.FC = () => {
   const { lang, user, school } = useAuth();
@@ -25,8 +31,12 @@ export const CommunicationModule: React.FC = () => {
   const recognitionRef = useRef<any>(null);
 
   const [supSubject, setSupSubject] = useState('');
+  const [supPhone, setSupPhone] = useState(school?.phone || '');
   const [supMsg, setSupMsg] = useState('');
+  const [supSending, setSupSending] = useState(false);
+  const [supError, setSupError] = useState<string | null>(null);
   const [supSuccess, setSupSuccess] = useState(false);
+  const [supDispatch, setSupDispatch] = useState<SupportDispatchInfo | null>(null);
 
   const load = async () => {
     const res = await apiRequest<{ items: any[] }>('/api/communication/announcements');
@@ -123,14 +133,26 @@ export const CommunicationModule: React.FC = () => {
 
   const handleSupport = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest('/api/communication/support', {
-      method: 'POST',
-      body: JSON.stringify({ subject: supSubject, message: supMsg }),
-    });
-    setSupSubject('');
-    setSupMsg('');
-    setSupSuccess(true);
-    setTimeout(() => setSupSuccess(false), 4000);
+    setSupError(null);
+    setSupSuccess(false);
+    setSupSending(true);
+    try {
+      const res = await apiRequest<{ request: any; dispatch?: SupportDispatchInfo }>(
+        '/api/communication/support',
+        {
+          method: 'POST',
+          body: JSON.stringify({ subject: supSubject, message: supMsg, phone: supPhone }),
+        }
+      );
+      setSupSubject('');
+      setSupMsg('');
+      setSupDispatch(res.dispatch || null);
+      setSupSuccess(true);
+    } catch (err: any) {
+      setSupError(err?.message || "Impossible d'envoyer la demande au support.");
+    } finally {
+      setSupSending(false);
+    }
   };
 
   return (
@@ -265,16 +287,65 @@ export const CommunicationModule: React.FC = () => {
                 </div>
                 <BrandLogo size="xs" />
               </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Assistance directe :{' '}
+                <a
+                  href={`mailto:${EDUSMART_SUPPORT_EMAIL}`}
+                  className="font-medium text-[#082F5E] dark:text-blue-400 hover:underline"
+                >
+                  {EDUSMART_SUPPORT_EMAIL}
+                </a>{' '}
+                ·{' '}
+                <a
+                  href={`https://wa.me/${EDUSMART_WHATSAPP_DIGITS}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                  WhatsApp {EDUSMART_SUPPORT_PHONE_DISPLAY}
+                </a>
+              </p>
+              {supError && <AlertBanner type="error">{supError}</AlertBanner>}
               {supSuccess && (
-                <AlertBanner type="success">
-                  Demande transmise au Super Administrateur EDUSMART.
-                </AlertBanner>
+                <div className="space-y-2">
+                  <AlertBanner type="success">
+                    Demande transmise pour {supDispatch?.targetEmail || EDUSMART_SUPPORT_EMAIL} &{' '}
+                    WhatsApp {EDUSMART_SUPPORT_PHONE_DISPLAY}.
+                  </AlertBanner>
+                  {supDispatch && (
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={supDispatch.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 transition-colors"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Envoyer sur WhatsApp</span>
+                      </a>
+                      <a
+                        href={supDispatch.mailtoUrl}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>Envoyer par Email</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
               )}
               <input
                 required
                 value={supSubject}
                 onChange={(e) => setSupSubject(e.target.value)}
                 placeholder="Sujet de la demande"
+                className={inputBaseClass}
+              />
+              <input
+                type="tel"
+                value={supPhone}
+                onChange={(e) => setSupPhone(e.target.value)}
+                placeholder="Votre téléphone / WhatsApp (optionnel)"
                 className={inputBaseClass}
               />
               <textarea
@@ -285,8 +356,8 @@ export const CommunicationModule: React.FC = () => {
                 placeholder="Décrivez votre besoin..."
                 className={inputBaseClass}
               />
-              <Button type="submit" variant="outline" className="w-full">
-                Envoyer au support
+              <Button type="submit" variant="outline" className="w-full" disabled={supSending}>
+                {supSending ? 'Envoi en cours...' : 'Envoyer au support'}
               </Button>
             </form>
           </SurfaceCard>

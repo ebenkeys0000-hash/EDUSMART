@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard,
@@ -39,23 +39,64 @@ import { translations } from '../lib/i18n.ts';
 import { apiRequest } from '../lib/api.ts';
 import { BrandLogo } from './ui/BrandLogo.tsx';
 import { TrialCountdown } from './ui/TrialCountdown.tsx';
-import { DashboardView } from './modules/DashboardView.tsx';
-import { StudentsModule } from './modules/StudentsModule.tsx';
-import { TeachersModule } from './modules/TeachersModule.tsx';
-import { IdCardsModule } from './modules/IdCardsModule.tsx';
-import { AcademicsModule } from './modules/AcademicsModule.tsx';
-import { AttendanceModule } from './modules/AttendanceModule.tsx';
-import { FinanceModule } from './modules/FinanceModule.tsx';
-import { ExamsModule } from './modules/ExamsModule.tsx';
-import { TimetableModule } from './modules/TimetableModule.tsx';
-import { PayrollModule } from './modules/PayrollModule.tsx';
-import { CommunicationModule } from './modules/CommunicationModule.tsx';
-import { ReportsCenter } from './modules/ReportsCenter.tsx';
-import { PortalView } from './modules/PortalView.tsx';
-import { UsersRolesModule } from './modules/UsersRolesModule.tsx';
-import { SchoolSettingsModule } from './modules/SchoolSettingsModule.tsx';
-import { SuperAdminModule } from './modules/SuperAdminModule.tsx';
-import { SubscriptionsModule } from './modules/SubscriptionsModule.tsx';
+const DashboardView = lazy(() =>
+  import('./modules/DashboardView.tsx').then((m) => ({ default: m.DashboardView }))
+);
+const StudentsModule = lazy(() =>
+  import('./modules/StudentsModule.tsx').then((m) => ({ default: m.StudentsModule }))
+);
+const TeachersModule = lazy(() =>
+  import('./modules/TeachersModule.tsx').then((m) => ({ default: m.TeachersModule }))
+);
+const IdCardsModule = lazy(() =>
+  import('./modules/IdCardsModule.tsx').then((m) => ({ default: m.IdCardsModule }))
+);
+const AcademicsModule = lazy(() =>
+  import('./modules/AcademicsModule.tsx').then((m) => ({ default: m.AcademicsModule }))
+);
+const AttendanceModule = lazy(() =>
+  import('./modules/AttendanceModule.tsx').then((m) => ({ default: m.AttendanceModule }))
+);
+const FinanceModule = lazy(() =>
+  import('./modules/FinanceModule.tsx').then((m) => ({ default: m.FinanceModule }))
+);
+const ExamsModule = lazy(() =>
+  import('./modules/ExamsModule.tsx').then((m) => ({ default: m.ExamsModule }))
+);
+const TimetableModule = lazy(() =>
+  import('./modules/TimetableModule.tsx').then((m) => ({ default: m.TimetableModule }))
+);
+const PayrollModule = lazy(() =>
+  import('./modules/PayrollModule.tsx').then((m) => ({ default: m.PayrollModule }))
+);
+const CommunicationModule = lazy(() =>
+  import('./modules/CommunicationModule.tsx').then((m) => ({ default: m.CommunicationModule }))
+);
+const ReportsCenter = lazy(() =>
+  import('./modules/ReportsCenter.tsx').then((m) => ({ default: m.ReportsCenter }))
+);
+const PortalView = lazy(() =>
+  import('./modules/PortalView.tsx').then((m) => ({ default: m.PortalView }))
+);
+const UsersRolesModule = lazy(() =>
+  import('./modules/UsersRolesModule.tsx').then((m) => ({ default: m.UsersRolesModule }))
+);
+const SchoolSettingsModule = lazy(() =>
+  import('./modules/SchoolSettingsModule.tsx').then((m) => ({ default: m.SchoolSettingsModule }))
+);
+const SuperAdminModule = lazy(() =>
+  import('./modules/SuperAdminModule.tsx').then((m) => ({ default: m.SuperAdminModule }))
+);
+const SubscriptionsModule = lazy(() =>
+  import('./modules/SubscriptionsModule.tsx').then((m) => ({ default: m.SubscriptionsModule }))
+);
+
+const ModuleLoadingFallback: React.FC = () => (
+  <div className="space-y-4">
+    <div className="h-12 w-64 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+    <div className="h-64 animate-pulse rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+  </div>
+);
 
 interface NotificationEntry {
   id: string;
@@ -1031,23 +1072,25 @@ export const AppShell: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
           >
-            {activeTab === 'dashboard' && <DashboardView onNavigate={setActiveTab} />}
-            {activeTab === 'students' && <StudentsModule />}
-            {activeTab === 'teachers' && <TeachersModule />}
-            {activeTab === 'idcards' && <IdCardsModule />}
-            {activeTab === 'academics' && <AcademicsModule />}
-            {activeTab === 'attendance' && <AttendanceModule />}
-            {activeTab === 'finance' && <FinanceModule />}
-            {activeTab === 'exams' && <ExamsModule />}
-            {activeTab === 'timetable' && <TimetableModule />}
-            {activeTab === 'payroll' && <PayrollModule />}
-            {activeTab === 'communication' && <CommunicationModule />}
-            {activeTab === 'reports' && <ReportsCenter />}
-            {activeTab === 'portal' && <PortalView />}
-            {activeTab === 'users' && <UsersRolesModule />}
-            {activeTab === 'subscription' && <SubscriptionsModule />}
-            {activeTab === 'settings' && <SchoolSettingsModule onNavigate={setActiveTab} />}
-            {activeTab === 'superadmin' && <SuperAdminModule />}
+            <Suspense fallback={<ModuleLoadingFallback />}>
+              {activeTab === 'dashboard' && <DashboardView onNavigate={setActiveTab} />}
+              {activeTab === 'students' && <StudentsModule />}
+              {activeTab === 'teachers' && <TeachersModule />}
+              {activeTab === 'idcards' && <IdCardsModule />}
+              {activeTab === 'academics' && <AcademicsModule />}
+              {activeTab === 'attendance' && <AttendanceModule />}
+              {activeTab === 'finance' && <FinanceModule />}
+              {activeTab === 'exams' && <ExamsModule />}
+              {activeTab === 'timetable' && <TimetableModule />}
+              {activeTab === 'payroll' && <PayrollModule />}
+              {activeTab === 'communication' && <CommunicationModule />}
+              {activeTab === 'reports' && <ReportsCenter />}
+              {activeTab === 'portal' && <PortalView />}
+              {activeTab === 'users' && <UsersRolesModule />}
+              {activeTab === 'subscription' && <SubscriptionsModule />}
+              {activeTab === 'settings' && <SchoolSettingsModule onNavigate={setActiveTab} />}
+              {activeTab === 'superadmin' && <SuperAdminModule />}
+            </Suspense>
           </motion.div>
         </main>
       </div>

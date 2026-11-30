@@ -1,6 +1,3 @@
-import { jsPDF } from 'jspdf';
-import * as XLSX from 'xlsx';
-import QRCode from 'qrcode';
 import { formatCurrency } from './i18n.ts';
 import { EDUSMART_LOGO_URL } from './subscriptionCatalog.ts';
 
@@ -93,6 +90,10 @@ export function buildCardVerificationUrl(verificationCode?: string, fallbackPayl
 }
 
 export async function exportIdCardsPdf(cardsList: PrintableIdCard[], school: IdCardSchoolInfo) {
+  const [{ jsPDF }, { default: QRCode }] = await Promise.all([
+    import('jspdf'),
+    import('qrcode'),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const cardW = 85.6;
   const cardH = 54;
@@ -394,7 +395,8 @@ export async function exportStudentIdCardsPdf(
   return exportIdCardsPdf(mapped, school);
 }
 
-export function exportToExcel(rows: Record<string, unknown>[], sheetName: string, fileName: string) {
+export async function exportToExcel(rows: Record<string, unknown>[], sheetName: string, fileName: string) {
+  const XLSX = await import('xlsx');
   const worksheet = XLSX.utils.json_to_sheet(rows);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
@@ -409,6 +411,7 @@ export async function exportTableToPdf(
   fileName: string,
   schoolName = 'EDUSMART'
 ) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: headers.length > 5 ? 'landscape' : 'portrait' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const brandLogo = await resolveImageDataUrl(EDUSMART_LOGO_URL);
@@ -476,6 +479,7 @@ export async function exportReceiptPdf(
   },
   school: { name: string; city?: string; country?: string; phone?: string; currency: string }
 ) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ format: 'a5', orientation: 'landscape' });
   const w = doc.internal.pageSize.getWidth();
   const brandLogo = await resolveImageDataUrl(EDUSMART_LOGO_URL);
@@ -554,6 +558,7 @@ export async function exportReportCardPdf(
   school: { name: string; city?: string; country?: string },
   totalStudentsInClass: number
 ) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
   const w = doc.internal.pageSize.getWidth();
   const brandLogo = await resolveImageDataUrl(EDUSMART_LOGO_URL);
@@ -639,6 +644,7 @@ export async function exportSubscriptionInvoicePdf(
   },
   school: { name: string; code?: string; email?: string; city?: string; country?: string }
 ) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
   const w = doc.internal.pageSize.getWidth();
   const brandLogo = await resolveImageDataUrl(EDUSMART_LOGO_URL);

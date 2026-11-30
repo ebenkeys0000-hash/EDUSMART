@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import jsQR from 'jsqr';
 import {
   Save,
   CheckCircle2,
@@ -181,10 +180,18 @@ export const AttendanceModule: React.FC = () => {
     video.srcObject = stream;
     video.play().catch(() => {});
 
+    let cancelled = false;
+    let jsQRFn: ((data: Uint8ClampedArray, width: number, height: number, options?: { inversionAttempts?: 'dontInvert' | 'onlyInvert' | 'attemptBoth' | 'invertFirst' }) => { data: string } | null) | null = null;
+    import('jsqr')
+      .then((mod) => {
+        if (!cancelled) jsQRFn = mod.default;
+      })
+      .catch(() => {});
+
     let lastFrameAt = 0;
     const tick = (now: number) => {
-      if (!streamRef.current) return;
-      if (now - lastFrameAt >= 90 && video.readyState === video.HAVE_ENOUGH_DATA) {
+      if (!streamRef.current || cancelled) return;
+      if (jsQRFn && now - lastFrameAt >= 90 && video.readyState === video.HAVE_ENOUGH_DATA) {
         lastFrameAt = now;
         const canvas = canvasRef.current;
         if (canvas && video.videoWidth > 0 && video.videoHeight > 0) {
@@ -194,7 +201,7 @@ export const AttendanceModule: React.FC = () => {
           if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const decoded = jsQR(imgData.data, imgData.width, imgData.height, {
+            const decoded = jsQRFn(imgData.data, imgData.width, imgData.height, {
               inversionAttempts: 'dontInvert',
             });
             if (decoded?.data) {
@@ -213,6 +220,7 @@ export const AttendanceModule: React.FC = () => {
 
     rafRef.current = requestAnimationFrame(tick);
     return () => {
+      cancelled = true;
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;

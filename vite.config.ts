@@ -33,6 +33,49 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('/@firebase/auth') || id.includes('/firebase/auth')) {
+              return 'firebase-auth';
+            }
+            if (id.includes('/@firebase/firestore') || id.includes('/firebase/firestore')) {
+              return 'firebase-firestore';
+            }
+            if (id.includes('/@firebase/') || id.includes('/firebase/')) {
+              return 'firebase-core';
+            }
+            if (id.includes('/motion/') || id.includes('/framer-motion/')) {
+              return 'motion-vendor';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'icons-vendor';
+            }
+            if (id.includes('/xlsx/')) {
+              return 'xlsx-vendor';
+            }
+            if (id.includes('/jspdf/')) {
+              return 'jspdf-vendor';
+            }
+            if (id.includes('/html2canvas/')) {
+              return 'html2canvas-vendor';
+            }
+            if (id.includes('/canvg/') || id.includes('/dompurify/')) {
+              return 'svg-sanitize-vendor';
+            }
+            if (id.includes('/qrcode/') || id.includes('/jsqr/')) {
+              return 'qr-vendor';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

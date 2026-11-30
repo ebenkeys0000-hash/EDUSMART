@@ -21,6 +21,8 @@ import {
   CheckCircle2,
   Send,
   Sparkles,
+  MessageCircle,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
@@ -33,6 +35,15 @@ import {
   SubscriptionPlanConfig,
   SubscriptionPlanKey,
 } from '../lib/subscriptionCatalog.ts';
+import {
+  EDUSMART_SUPPORT_EMAIL,
+  EDUSMART_SUPPORT_PHONE_DISPLAY,
+  EDUSMART_SUPPORT_PHONE_E164,
+  EDUSMART_WHATSAPP_DIGITS,
+  SupportDispatchInfo,
+  buildSupportMailtoUrl,
+  buildSupportWhatsAppUrl,
+} from '../lib/supportContacts.ts';
 
 interface LandingPageProps {
   onOpenAuth: (
@@ -68,23 +79,76 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
   const [contactPhone, setContactPhone] = useState('');
   const [contactMsg, setContactMsg] = useState('');
   const [contactError, setContactError] = useState<string | null>(null);
+  const [contactSending, setContactSending] = useState(false);
   const [contactSent, setContactSent] = useState(false);
+  const [contactDispatch, setContactDispatch] = useState<SupportDispatchInfo | null>(null);
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setContactError(null);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+    setContactSent(false);
+
+    const trimmedEmail = contactEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setContactError(
         lang === 'fr' ? 'Veuillez saisir une adresse email valide.' : 'Please enter a valid email.'
       );
       return;
     }
-    setContactSent(true);
-    setContactName('');
-    setContactSchool('');
-    setContactEmail('');
-    setContactPhone('');
-    setContactMsg('');
+
+    const payload = {
+      source: 'landing_page' as const,
+      fullName: contactName.trim(),
+      schoolName: contactSchool.trim(),
+      email: trimmedEmail,
+      phone: contactPhone.trim(),
+      subject: `Demande d'assistance / démo — ${contactSchool.trim() || contactName.trim()}`,
+      message: contactMsg.trim(),
+    };
+
+    setContactSending(true);
+    try {
+      const response = await fetch('/api/communication/public-inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          data?.error ||
+            (lang === 'fr'
+              ? "Impossible d'envoyer la demande pour le moment."
+              : 'Unable to submit your request right now.')
+        );
+      }
+
+      const dispatchInfo: SupportDispatchInfo = data.dispatch || {
+        targetEmail: EDUSMART_SUPPORT_EMAIL,
+        targetWhatsapp: `+${EDUSMART_WHATSAPP_DIGITS}`,
+        emailSentServerSide: false,
+        whatsappSentServerSide: false,
+        mailtoUrl: buildSupportMailtoUrl(payload),
+        whatsappUrl: buildSupportWhatsAppUrl(payload),
+      };
+
+      setContactDispatch(dispatchInfo);
+      setContactSent(true);
+      setContactName('');
+      setContactSchool('');
+      setContactEmail('');
+      setContactPhone('');
+      setContactMsg('');
+    } catch (err: any) {
+      setContactError(
+        err?.message ||
+          (lang === 'fr'
+            ? "Une erreur s'est produite lors de l'envoi."
+            : 'An error occurred while submitting your request.')
+      );
+    } finally {
+      setContactSending(false);
+    }
   };
 
   const features =
@@ -924,13 +988,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                 <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-5 text-sm text-slate-700 dark:text-slate-300">
                   <div className="flex items-center gap-3">
                     <Mail className="h-4 w-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
-                    <span>ebenkeys0000@gmail.com</span>
+                    <a
+                      href={`mailto:${EDUSMART_SUPPORT_EMAIL}?subject=${encodeURIComponent(
+                        "Demande d'assistance EDUSMART"
+                      )}`}
+                      className="font-medium hover:text-[#1E40AF] dark:hover:text-blue-400 underline-offset-2 hover:underline"
+                    >
+                      {EDUSMART_SUPPORT_EMAIL}
+                    </a>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <Phone className="h-4 w-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
-                    <span className="font-mono-tabular">
-                      +2290195441602 ({lang === 'fr' ? 'Téléphone & WhatsApp' : 'Phone & WhatsApp'})
-                    </span>
+                    <a
+                      href={`tel:${EDUSMART_SUPPORT_PHONE_E164}`}
+                      className="font-mono-tabular font-medium hover:text-[#1E40AF] dark:hover:text-blue-400"
+                    >
+                      {EDUSMART_SUPPORT_PHONE_DISPLAY}
+                    </a>
+                    <a
+                      href={`https://wa.me/${EDUSMART_WHATSAPP_DIGITS}?text=${encodeURIComponent(
+                        "Bonjour EDUSMART, j'aimerais obtenir une assistance."
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/10 dark:bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/20 transition-colors"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>WhatsApp direct</span>
+                    </a>
                   </div>
                   <div className="flex items-center gap-3">
                     <MapPin className="h-4 w-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
@@ -945,13 +1030,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                   className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 p-6 sm:p-8 space-y-4"
                 >
                   {contactSent && (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        {lang === 'fr'
-                          ? 'Votre demande a bien été enregistrée. Un conseiller EDUSMART vous contactera sous 24h ouvrées.'
-                          : 'Your request has been received. An EDUSMART advisor will contact you within 24 hours.'}
-                      </span>
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 p-4 text-xs text-emerald-900 dark:text-emerald-200 space-y-3">
+                      <div className="flex items-start gap-2.5 font-semibold">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p>
+                            {lang === 'fr'
+                              ? `Votre demande a bien été enregistrée pour ${contactDispatch?.targetEmail || EDUSMART_SUPPORT_EMAIL} et WhatsApp ${EDUSMART_SUPPORT_PHONE_DISPLAY}.`
+                              : `Your request has been saved for ${contactDispatch?.targetEmail || EDUSMART_SUPPORT_EMAIL} and WhatsApp ${EDUSMART_SUPPORT_PHONE_DISPLAY}.`}
+                          </p>
+                          {(contactDispatch?.emailSentServerSide ||
+                            contactDispatch?.whatsappSentServerSide) && (
+                            <p className="text-[11px] font-normal text-emerald-700 dark:text-emerald-300">
+                              {contactDispatch.emailSentServerSide &&
+                              contactDispatch.whatsappSentServerSide
+                                ? 'Notification envoyée automatiquement par Email et WhatsApp.'
+                                : contactDispatch.emailSentServerSide
+                                  ? 'Notification envoyée automatiquement par Email.'
+                                  : 'Notification envoyée automatiquement sur WhatsApp.'}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      {contactDispatch && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <a
+                            href={contactDispatch.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>
+                              {lang === 'fr'
+                                ? `Envoyer sur WhatsApp (${EDUSMART_SUPPORT_PHONE_DISPLAY})`
+                                : `Send via WhatsApp (${EDUSMART_SUPPORT_PHONE_DISPLAY})`}
+                            </span>
+                          </a>
+                          <a
+                            href={contactDispatch.mailtoUrl}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/60 dark:hover:bg-slate-800 transition-colors"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            <span>
+                              {lang === 'fr'
+                                ? `Envoyer par Email (${EDUSMART_SUPPORT_EMAIL})`
+                                : `Send via Email (${EDUSMART_SUPPORT_EMAIL})`}
+                            </span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   )}
                   {contactError && (
@@ -1035,10 +1163,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
 
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2744] dark:bg-[#1E40AF] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] dark:hover:bg-[#2563EB] transition-colors cursor-pointer whitespace-nowrap"
+                    disabled={contactSending}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F2744] dark:bg-[#1E40AF] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] dark:hover:bg-[#2563EB] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Send className="h-4 w-4" />
-                    <span>{lang === 'fr' ? 'Envoyer la demande' : 'Submit Inquiry'}</span>
+                    {contactSending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    <span>
+                      {contactSending
+                        ? lang === 'fr'
+                          ? 'Envoi en cours...'
+                          : 'Sending...'
+                        : lang === 'fr'
+                          ? 'Envoyer la demande'
+                          : 'Submit Inquiry'}
+                    </span>
                   </button>
                 </form>
               </div>
